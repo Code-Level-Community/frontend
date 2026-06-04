@@ -4,7 +4,7 @@ import { useCurrentUser, useLogin, useSignup, useLogout } from '../hooks/useAuth
 import {getUserRoles} from "@/shared/lib/jwt.ts";
 
 interface AuthContextType {
-    user: { id?: string; username: string; email?: string; roles: string[] } | null;
+    user: { id?: string; username: string; fullName?: string; email?: string; roles: string[] } | null;
     isLoading: boolean;
     isAuthenticated: boolean;
     roles: string[];
@@ -34,20 +34,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [logoutMutation]);
 
     useEffect(() => {
-        // ✅ Se não há usuário, limpa roles
+        // Se não há usuário, limpa roles
         if (!user) {
             setRoles([]);
             return;
         }
 
-        // ✅ Se user foi carregado, usa essas roles
         if (user?.roles) {
-            const userRoles = Array.isArray(user.roles) ? user.roles : String(user.roles).split(',');
-            setRoles(userRoles);
+            setRoles(user.roles);
         } else {
-            // Fallback: tenta pegar roles do JWT
-            const jwtRoles = getUserRoles();
-            setRoles(jwtRoles);
+            setRoles(getUserRoles());
         }
     }, [user, isLoading, isError]);
 
@@ -63,7 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const signup = async (name: string, email: string, password: string) => {
         try {
-            const result = await signupMutation.mutateAsync({ name, email, password });
+            const result = await signupMutation.mutateAsync({ fullName: name, email, password });
             return { success: true };
         } catch (error: any) {
             const errorMessage = error?.response?.data?.error || error?.message || 'Erro ao criar conta';

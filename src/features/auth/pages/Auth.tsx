@@ -1,13 +1,16 @@
-import { useState, useEffect } from "react";
-import {Link, useLocation, useNavigate} from "react-router-dom";
 import { Button } from "@/shared/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
-import { Code2, Loader2 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 import { useToast } from "@/shared/hooks/use-toast";
+import { Code2, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { PasswordStrengthIndicator } from "../components/PasswordStrengthIndicator";
+import { TermsOfUseModal } from "../components/TermsOfUseModal";
+import { useAuth } from "../context/AuthContext";
+import { isPasswordStrong } from "../utils/passwordStrength";
 
 const Auth = () => {
     const navigate = useNavigate();
@@ -22,14 +25,14 @@ const Auth = () => {
     const [signupEmail, setSignupEmail] = useState("");
     const [signupPassword, setSignupPassword] = useState("");
     const [isLoading, setIsLoading] = useState(false);
+    const [isTermsOpen, setIsTermsOpen] = useState(false);
 
-    // Redirect if already authenticated
     useEffect(() => {
-        // ✅ Só redireciona se realmente estiver autenticado E não estiver carregando
-        if (isAuthenticated && !authLoading) {
-            navigate("/dashboard");
-        }
-    }, [isAuthenticated, authLoading, navigate]);
+      if (isAuthenticated) {
+        const from = (location.state as any)?.from || "/dashboard";
+        navigate(from, { replace: true });
+      }
+    }, [isAuthenticated, navigate, location]);
 
     useEffect(() => {
         const hash = location.hash.replace('#', '');
@@ -84,7 +87,6 @@ const Auth = () => {
                     title: "Conta criada!",
                     description: "Bem-vindo ao Code Level!",
                 });
-                // ✅ Navega apenas em caso de sucesso
                 navigate("/dashboard");
             } else {
                 toast({
@@ -205,6 +207,7 @@ const Auth = () => {
                                         <Input
                                             id="signup-email"
                                             type="email"
+                                            autoComplete="email"
                                             placeholder="seu@email.com"
                                             value={signupEmail}
                                             onChange={(e) => setSignupEmail(e.target.value)}
@@ -218,13 +221,15 @@ const Auth = () => {
                                             id="signup-password"
                                             type="password"
                                             placeholder="••••••••"
+                                            autoComplete="new-password"
                                             value={signupPassword}
                                             onChange={(e) => setSignupPassword(e.target.value)}
                                             required
                                             disabled={isLoading}
                                         />
+                                        <PasswordStrengthIndicator password={signupPassword} />
                                     </div>
-                                    <Button type="submit" variant="hero" className="w-full" disabled={isLoading}>
+                                    <Button type="submit" variant="hero" className="w-full" disabled={isLoading || !isPasswordStrong(signupPassword)}>
                                         {isLoading ? (
                                             <>
                                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -242,10 +247,16 @@ const Auth = () => {
 
                 <p className="text-center text-sm text-muted-foreground mt-4">
                     Ao continuar, você concorda com nossos{" "}
-                    <a href="#" className="text-primary hover:underline">
+                    <button
+                        type="button"
+                        onClick={() => setIsTermsOpen(true)}
+                        className="text-primary hover:underline cursor-pointer"
+                    >
                         Termos de Uso
-                    </a>
+                    </button>
                 </p>
+
+                <TermsOfUseModal open={isTermsOpen} onClose={() => setIsTermsOpen(false)} />
             </div>
         </div>
     );

@@ -1,24 +1,33 @@
+import { env } from '@/shared/config/env';
 import { api } from '@/shared/lib/axios';
+import { mockAuthApi } from './auth.mock';
+
+// ── Types matching backend DTOs ──────────────────────────────────────────────
+
+export type LoginResponse = {
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+}
+
+export type SignupResponse = {
+    id: string;
+    username: string;
+    email: string;
+    fullName: string;
+}
 
 export type User = {
     id: string;
-    name: string;
+    username: string;
+    fullName: string;
     email: string;
     roles: string[];
-    avatar?: string;
-    createdAt: string;
-}
-
-export type AuthResponse = {
-    success: boolean;
-    user?: User;
-    token?: string;
-    error?: string;
 }
 
 export type AuthMeResponse = {
     success: boolean;
-    user?: { id: string; username: string; email: string; roles: string[] };
+    user?: User;
 }
 
 export type LoginCredentials = {
@@ -27,64 +36,45 @@ export type LoginCredentials = {
 }
 
 export type SignupCredentials = {
-    name: string;
+    fullName: string;
     email: string;
     password: string;
 }
 
-export const authApi = {
-    async login(credentials: LoginCredentials): Promise<AuthResponse> {
-        try {
-            const response = await api.post('/auth/login', credentials);
-            const { accessToken, refreshToken, user } = response.data;
-            // AccessToken: 15 minutos (localStorage)
-            localStorage.setItem('accessToken', accessToken);
+// ── Real API implementation ──────────────────────────────────────────────────
 
-            // RefreshToken: 7 dias (localStorage - ou cookie se preferir híbrido)
-            localStorage.setItem('refreshToken', refreshToken);
-            return response.data;
-        } catch (error: any) {
-            // Lança o erro para ser tratado pelo React Query
-            throw error;
-        }
+const realAuthApi = {
+    async login(credentials: LoginCredentials): Promise<LoginResponse> {
+        const response = await api.post('/auth/login', credentials);
+        const { accessToken, refreshToken } = response.data as LoginResponse;
+        localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('refreshToken', refreshToken);
+        return response.data;
     },
 
     async refreshAccessToken(): Promise<string> {
         const refreshToken = localStorage.getItem('refreshToken');
         if (!refreshToken) throw new Error('No refresh token');
-
         const response = await api.post('/auth/refresh', { refreshToken });
-        const { accessToken } = response.data;
-
+        const { accessToken } = response.data as LoginResponse;
         localStorage.setItem('accessToken', accessToken);
         return accessToken;
     },
 
-    async signup(credentials: SignupCredentials): Promise<AuthResponse> {
-        try {
-            const response = await api.post('/auth/signup', credentials);
-            return response.data;
-        } catch (error: any) {
-            // Lança o erro para ser tratado pelo React Query
-            throw error;
-        }
+    async signup(credentials: SignupCredentials): Promise<SignupResponse> {
+        const response = await api.post('/auth/signup', credentials);
+        return response.data;
     },
 
     async validateToken(): Promise<AuthMeResponse> {
-        try {
-            const response = await api.get('/auth/me', );
-            return response.data;
-        } catch (error: any) {
-            // Lança o erro para ser tratado pelo React Query
-            throw error;
-        }
+        const response = await api.get('/auth/me');
+        return response.data;
     },
 
     async logout(): Promise<void> {
         try {
             await api.post('/auth/logout');
         } catch (error: any) {
-            // Mesmo que falhe no backend, remove o token localmente
             console.debug('Logout request failed:', error);
         } finally {
             localStorage.clear();
@@ -92,3 +82,7 @@ export const authApi = {
         }
     },
 };
+
+// ── Export: real or mock depending on VITE_USE_MOCK ─────────────────────────
+
+export const authApi = env.useMock ? mockAuthApi : realAuthApi;

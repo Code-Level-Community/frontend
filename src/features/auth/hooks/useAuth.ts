@@ -13,7 +13,6 @@ export const useCurrentUser = () => {
             if (!token) return null;
 
             const decoded = decodeToken(token);
-
             if (!decoded) {
                 localStorage.removeItem('accessToken');
                 return null;
@@ -25,14 +24,13 @@ export const useCurrentUser = () => {
                     ...response.user,
                     roles: decoded.groups,
                 };
-            } catch (error) {
-                // Se validação falhar, remove token e retorna null
+            } catch {
                 localStorage.removeItem('accessToken');
                 return null;
             }
         },
-        retry: false, // Não tenta novamente se falhar
-        staleTime: 5 * 60 * 1000, // 5 minutos
+        retry: false,
+        staleTime: 5 * 60 * 1000,
     });
 };
 
@@ -40,43 +38,16 @@ export const useLogin = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async (credentials: LoginCredentials) => {
-            const response = await authApi.login(credentials);
-            if (response.token) {
-                localStorage.setItem('accessToken', response.token);
-            }
-            return response;
+        mutationFn: (credentials: LoginCredentials) => authApi.login(credentials),
+        onSuccess: () => {
+            // authApi.login() already stored tokens; trigger /auth/me revalidation
+            queryClient.invalidateQueries({ queryKey: ['currentUser'] });
         },
-        // onSuccess: (data) => {
-        //     // ✅ Atualiza o cache com os dados do usuário
-        //     queryClient.setQueryData(['currentUser'], data.user);
-        // },
-        // onError: (error) => {
-        //     // ✅ Remove token e limpa cache em caso de erro
-        //     localStorage.removeItem('accessToken');
-        //     localStorage.removeItem('refreshToken');
-        //     queryClient.setQueryData(['currentUser'], null);
-        //     console.error('Login error:', error);
-        // }
-        onSuccess: (data) => {
-            // ✅ Agora data tem { accessToken, refreshToken, user }
-            if (data.user) {
-                const decoded = decodeToken(data.token);
-                queryClient.setQueryData(['currentUser'], {
-                    ...data.user,
-                    roles: decoded?.groups || []
-                });
-            } else {
-                // Se não veio user, força revalidação
-                queryClient.invalidateQueries({ queryKey: ['currentUser'] });
-            }
-        },
-        onError: (error) => {
+        onError: () => {
             localStorage.removeItem('accessToken');
             localStorage.removeItem('refreshToken');
             queryClient.setQueryData(['currentUser'], null);
-            console.error('Login error:', error);
-        }
+        },
     });
 };
 
@@ -85,23 +56,19 @@ export const useSignup = () => {
 
     return useMutation({
         mutationFn: async (credentials: SignupCredentials) => {
-            const response = await authApi.signup(credentials);
-            if (response.token) {
-                localStorage.setItem('accessToken', response.token);
-            }
-            return response;
+            const signupData = await authApi.signup(credentials);
+            // Auto-login after signup using the username the backend assigned
+            await authApi.login({ username: signupData.username, password: credentials.password });
+            return signupData;
         },
-        onSuccess: (data) => {
-            // ✅ Atualiza o cache com os dados do usuário
-            queryClient.setQueryData(['currentUser'], data.user);
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['currentUser'] });
         },
-        onError: (error) => {
-            // ✅ Remove token e limpa cache em caso de erro
+        onError: () => {
             localStorage.removeItem('accessToken');
             localStorage.removeItem('refreshToken');
             queryClient.setQueryData(['currentUser'], null);
-            console.error('Signup error:', error);
-        }
+        },
     });
 };
 
@@ -116,7 +83,7 @@ export const useLogout = () => {
         },
         onSuccess: () => {
             queryClient.setQueryData(['currentUser'], null);
-            queryClient.clear(); // Limpa todo o cache
+            queryClient.clear();
         },
     });
 };

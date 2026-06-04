@@ -1,16 +1,39 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { NavbarLoged } from "@/shared/components/NavbarLoged.tsx";
+import { useCourseRequests, useApproveCourseRequest, useRejectCourseRequest } from "@/features/dashboard/hooks/useCourseRequests";
+import { useUsers } from "@/features/dashboard/hooks/useUsers";
+import type { CourseRequestResponse } from "@/features/dashboard/api/courseRequest.service";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
-import { Users, BookOpen, Route, MessageSquare, Bug, TrendingUp, Award, Clock, ThumbsUp, CheckCircle, XCircle, GraduationCap, Briefcase } from "lucide-react";
+import {
+  Users,
+  BookOpen,
+  Route,
+  MessageSquare,
+  Bug,
+  TrendingUp,
+  Award,
+  Clock,
+  ThumbsUp,
+  CheckCircle,
+  XCircle,
+  GraduationCap,
+  Briefcase,
+  BarChart3
+} from "lucide-react";
 import { Progress } from "@/shared/components/ui/progress";
 import {type InstructorApplication, mockInstructorApplications} from "@/features/home/types/instructorApplication.ts";
-import {type CourseRequest, mockCourseRequests} from "@/features/dashboard/types/courseRequest.ts";
+import type {CourseRequest} from "@/features/dashboard/types/courseRequest.ts";
 import {useToast} from "@/shared/hooks/use-toast.ts";
 import {InstructorApplicationDetailsModal} from "@/features/home/components/InstructorApplicationDetailsModal.tsx";
 import {CourseRequestDetailsModal} from "@/features/dashboard/components/CourseRequestDetailsModal.tsx";
+import {AdminAnalytics} from "@/features/dashboard/components/admin/AdminAnalytics.tsx";
+import {
+  type BugReport,
+  BugReportDetailsModal
+} from "@/features/report-bug/components/BugReportDetailsModal.tsx";
 
 // Mock data - Replace with real API calls
 const mockStats = {
@@ -22,7 +45,7 @@ const mockStats = {
     bugReports: 12,
 };
 
-const mockActiveUsers = [
+const activeUsers = [
     { id: 1, name: "Maria Silva", email: "maria@email.com", course: "React Básico", progress: 75, online: true },
     { id: 2, name: "João Santos", email: "joao@email.com", course: "Node.js Avançado", progress: 45, online: true },
     { id: 3, name: "Ana Costa", email: "ana@email.com", course: "Web Básico", progress: 90, online: false },
@@ -34,10 +57,10 @@ const mockContentRequests = [
     { id: 3, user: "Lucas Lima", topic: "TypeScript Avançado", votes: 32, date: "2024-01-18", status: "pending" },
 ];
 
-const mockBugReports = [
-    { id: 1, user: "Fernanda Rocha", title: "Vídeo não carrega", description: "O vídeo da aula 5 não está carregando", priority: "high", date: "2024-01-21", status: "open" },
-    { id: 2, user: "Ricardo Alves", title: "Erro ao salvar progresso", description: "Progresso não salva após completar quiz", priority: "critical", date: "2024-01-21", status: "in-progress" },
-    { id: 3, user: "Juliana Martins", title: "Link quebrado", description: "Link para documentação está quebrado", priority: "low", date: "2024-01-20", status: "resolved" },
+const mockBugReports: BugReport[] = [
+  { id: 1, user: "Fernanda Rocha", title: "Vídeo não carrega", description: "O vídeo da aula 5 não está carregando. Já tentei recarregar a página várias vezes mas continua sem funcionar. Estou usando o Chrome na versão mais recente.", priority: "high", date: "2024-01-21", status: "open", page: "/course/react-basico/aula-5" },
+  { id: 2, user: "Ricardo Alves", title: "Erro ao salvar progresso", description: "Progresso não salva após completar quiz. Todas as vezes que completo o quiz da aula 3, quando volto na página meu progresso some.", priority: "critical", date: "2024-01-21", status: "in-progress", page: "/course/nodejs-avancado/quiz-3" },
+  { id: 3, user: "Juliana Martins", title: "Link quebrado", description: "Link para documentação está quebrado na página de recursos do curso.", priority: "low", date: "2024-01-20", status: "resolved", page: "/course/web-basico/recursos" },
 ];
 
 const applicationStatusConfig = {
@@ -53,11 +76,51 @@ const statusConfig = {
     rejected: { label: "Rejeitado", icon: XCircle, variant: "destructive" as const },
 };
 
+function adaptCourseRequest(r: CourseRequestResponse): CourseRequest {
+    const statusMap: Record<string, CourseRequest['status']> = {
+        PENDING: 'pending', IN_PROGRESS: 'in-progress', COMPLETED: 'completed', REJECTED: 'rejected',
+    };
+    return {
+        id: r.id,
+        title: r.title,
+        justification: r.description,
+        category: String(r.categoryId),
+        requestedBy: { id: r.requesterId, name: 'Usuário', email: '' },
+        votes: r.upvotes - r.downvotes,
+        votedBy: [],
+        status: statusMap[r.status] ?? 'pending',
+        approvedAt: r.approvedAt ?? undefined,
+        assignedInstructor: r.assignedInstructorId ? { id: r.assignedInstructorId, name: 'Instrutor' } : undefined,
+        createdAt: r.createdAt.split('T')[0],
+    };
+}
+
 const DashboardAdmin = () => {
     const [selectedTab, setSelectedTab] = useState("overview");
-    const [courseRequests, setCourseRequests] = useState<CourseRequest[]>(mockCourseRequests);
     const [selectedRequest, setSelectedRequest] = useState<CourseRequest | null>(null);
     const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+
+    const { data: courseRequestsData } = useCourseRequests();
+    const { data: usersData } = useUsers();
+    const approveMutation = useApproveCourseRequest();
+    const rejectMutation = useRejectCourseRequest();
+
+    const courseRequests = useMemo(
+        () => (courseRequestsData ?? []).map(adaptCourseRequest),
+        [courseRequestsData]
+    );
+
+    const activeUsers = useMemo(() =>
+        (usersData ?? []).slice(0, 5).map((u, i) => ({
+            id: i + 1,
+            name: u.fullName || u.username,
+            email: u.email,
+            course: 'N/A',
+            progress: 0,
+            online: false,
+        })),
+        [usersData]
+    );
     const [statusFilter, setStatusFilter] = useState<string>("all");
 
     const [instructorApplications, setInstructorApplications] = useState<InstructorApplication[]>(mockInstructorApplications);
@@ -65,30 +128,27 @@ const DashboardAdmin = () => {
     const [isApplicationModalOpen, setIsApplicationModalOpen] = useState(false);
     const [applicationStatusFilter, setApplicationStatusFilter] = useState<string>("all");
 
+    const [bugReports, setBugReports] = useState<BugReport[]>(mockBugReports);
+    const [selectedBug, setSelectedBug] = useState<BugReport | null>(null);
+    const [isBugModalOpen, setIsBugModalOpen] = useState(false);
+
     const { toast } = useToast();
 
     const handleApprove = (id: number) => {
-        setCourseRequests(courseRequests.map(req =>
-            req.id === id
-                ? { ...req, status: "in-progress" as const, approvedAt: new Date().toISOString().split('T')[0] }
-                : req
-        ));
-        setIsDetailsModalOpen(false);
-        toast({
-            title: "Solicitação aprovada!",
-            description: "A vaga foi divulgada para os instrutores.",
+        approveMutation.mutate(id, {
+            onSuccess: () => {
+                setIsDetailsModalOpen(false);
+                toast({ title: "Solicitação aprovada!", description: "A vaga foi divulgada para os instrutores." });
+            },
         });
     };
 
     const handleReject = (id: number) => {
-        setCourseRequests(courseRequests.map(req =>
-            req.id === id ? { ...req, status: "rejected" as const } : req
-        ));
-        setIsDetailsModalOpen(false);
-        toast({
-            title: "Solicitação rejeitada",
-            description: "A solicitação foi marcada como rejeitada.",
-            variant: "destructive",
+        rejectMutation.mutate(id, {
+            onSuccess: () => {
+                setIsDetailsModalOpen(false);
+                toast({ title: "Solicitação rejeitada", description: "A solicitação foi marcada como rejeitada.", variant: "destructive" });
+            },
         });
     };
 
@@ -140,6 +200,33 @@ const DashboardAdmin = () => {
 
     const pendingApplicationsCount = instructorApplications.filter(a => a.status === "pending").length;
 
+    const handleMarkBugResolved = (id: number) => {
+      setBugReports(bugReports.map(bug =>
+        bug.id === id ? { ...bug, status: "resolved" as const } : bug
+      ));
+      setIsBugModalOpen(false);
+      toast({
+        title: "Bug marcado como resolvido",
+        description: "O relatório foi atualizado com sucesso.",
+      });
+    };
+
+    const handleMarkBugInProgress = (id: number) => {
+      setBugReports(bugReports.map(bug =>
+        bug.id === id ? { ...bug, status: "in-progress" as const } : bug
+      ));
+      setIsBugModalOpen(false);
+      toast({
+        title: "Bug em andamento",
+        description: "O relatório foi marcado como em andamento.",
+      });
+    };
+
+    const openBugDetails = (bug: BugReport) => {
+      setSelectedBug(bug);
+      setIsBugModalOpen(true);
+    };
+
     return (
         <div className="min-h-screen bg-background">
             <NavbarLoged />
@@ -152,20 +239,35 @@ const DashboardAdmin = () => {
                 </div>
 
                 <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-                    <TabsList className="grid w-full grid-cols-5 lg:w-auto">
-                        <TabsTrigger value="overview">Visão Geral</TabsTrigger>
-                        <TabsTrigger value="users">Usuários</TabsTrigger>
-                        <TabsTrigger value="requests">Solicitações</TabsTrigger>
-                        <TabsTrigger value="instructors" className="relative">
-                            Instrutores
-                            {pendingApplicationsCount > 0 && (
-                                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center">
-                                  {pendingApplicationsCount}
-                                </span>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger value="bugs">Bugs</TabsTrigger>
-                    </TabsList>
+                  <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full md:w-auto md:inline-flex">
+                    <TabsTrigger value="overview" className="text-xs sm:text-sm px-2 sm:px-3">
+                      Visão Geral
+                    </TabsTrigger>
+                    <TabsTrigger value="analytics" className="flex items-center gap-1 text-xs sm:text-sm px-2 sm:px-3">
+                      <BarChart3 className="h-3 w-3 sm:h-4 sm:w-4" />
+                      <span className="hidden xs:inline">Analytics</span>
+                      <span className="xs:hidden">Stats</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="users" className="text-xs sm:text-sm px-2 sm:px-3">
+                      Usuários
+                    </TabsTrigger>
+                    <TabsTrigger value="requests" className="text-xs sm:text-sm px-2 sm:px-3">
+                      <span className="hidden sm:inline">Solicitações</span>
+                      <span className="sm:hidden">Pedidos</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="instructors" className="relative text-xs sm:text-sm px-2 sm:px-3">
+                      <span className="hidden sm:inline">Instrutores</span>
+                      <span className="sm:hidden">Instr.</span>
+                      {pendingApplicationsCount > 0 && (
+                        <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[10px] sm:text-xs">
+                          {pendingApplicationsCount}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="bugs" className="text-xs sm:text-sm px-2 sm:px-3">
+                      Bugs
+                    </TabsTrigger>
+                  </TabsList>
 
                     <TabsContent value="overview" className="space-y-6">
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -229,7 +331,7 @@ const DashboardAdmin = () => {
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-4">
-                                    {mockActiveUsers.map((user) => (
+                                    {activeUsers.map((user) => (
                                         <div key={user.id} className="flex items-center gap-4">
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2 mb-1">
@@ -251,6 +353,10 @@ const DashboardAdmin = () => {
                         </Card>
                     </TabsContent>
 
+                    <TabsContent value="analytics" className="space-y-6">
+                      <AdminAnalytics />
+                    </TabsContent>
+
                     <TabsContent value="users" className="space-y-6">
                         <Card>
                             <CardHeader>
@@ -259,7 +365,7 @@ const DashboardAdmin = () => {
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-6">
-                                    {mockActiveUsers.map((user) => (
+                                    {activeUsers.map((user) => (
                                         <div key={user.id} className="border-b border-border pb-4 last:border-0">
                                             <div className="flex items-start justify-between mb-3">
                                                 <div>
@@ -508,7 +614,7 @@ const DashboardAdmin = () => {
                                                         <Badge
                                                             variant={
                                                                 bug.priority === "critical" ? "destructive" :
-                                                                    bug.priority === "high" ? "default" : "secondary"
+                                                                    bug.priority === "high" ? "warning" : "outline"
                                                             }
                                                         >
                                                             {bug.priority === "critical" ? "Crítico" :
@@ -531,7 +637,7 @@ const DashboardAdmin = () => {
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2 mt-3">
-                                                <Button size="sm" variant="outline">Ver detalhes</Button>
+                                                <Button size="sm" variant="outline" onClick={() => openBugDetails(bug)}>Ver detalhes</Button>
                                                 {bug.status !== "resolved" && (
                                                     <Button size="sm">Marcar como resolvido</Button>
                                                 )}
@@ -559,6 +665,14 @@ const DashboardAdmin = () => {
                 application={selectedApplication}
                 onApprove={handleApproveApplication}
                 onReject={handleRejectApplication}
+            />
+
+            <BugReportDetailsModal
+              isOpen={isBugModalOpen}
+              onClose={() => setIsBugModalOpen(false)}
+              bug={selectedBug}
+              onMarkResolved={handleMarkBugResolved}
+              onMarkInProgress={handleMarkBugInProgress}
             />
         </div>
     );
