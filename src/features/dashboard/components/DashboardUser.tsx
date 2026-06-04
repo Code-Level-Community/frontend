@@ -1,35 +1,35 @@
+import type { CourseResponse } from "@/features/course/api/course.service";
+import { adaptDifficulty } from "@/features/course/api/course.service";
+import { useCourses } from "@/features/course/hooks/useCourses";
+import { useMyEnrollments } from "@/features/course/hooks/useEnrollments";
+import type { CourseRequestResponse } from "@/features/dashboard/api/courseRequest.service";
+import { CourseRequestCard } from "@/features/dashboard/components/CourseRequestCard.tsx";
+import { CourseRequestModal } from "@/features/dashboard/components/CourseRequestModal.tsx";
+import { useCourseRequests, useCreateCourseRequest, useVoteCourseRequest } from "@/features/dashboard/hooks/useCourseRequests";
+import { useLearningPaths } from "@/features/dashboard/hooks/useLearningPaths";
+import type { CourseRequest } from "@/features/dashboard/types/courseRequest.ts";
 import { CourseCard } from "@/shared/components/CourseCard";
-import {Plus, Lightbulb, Search, X, SlidersHorizontal} from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
-import { Progress } from "@/shared/components/ui/progress";
-import { Link } from "react-router-dom";
+import { Badge } from "@/shared/components/ui/badge.tsx";
+import { Button } from "@/shared/components/ui/button.tsx";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import {Button} from "@/shared/components/ui/button.tsx";
-import {useMemo, useState} from "react";
-import {CourseRequestCard} from "@/features/dashboard/components/CourseRequestCard.tsx";
-import {CourseRequestModal} from "@/features/dashboard/components/CourseRequestModal.tsx";
-import type {CourseRequest} from "@/features/dashboard/types/courseRequest.ts";
-import {Input} from "@/shared/components/ui/input.tsx";
-import {Badge} from "@/shared/components/ui/badge.tsx";
-import {type CourseFlag, sortCoursesByFlag} from "@/shared/types/course.ts";
-import { useCourses } from "@/features/course/hooks/useCourses";
-import { useMyEnrollments } from "@/features/course/hooks/useEnrollments";
-import { useLearningPaths } from "@/features/dashboard/hooks/useLearningPaths";
-import { useCourseRequests, useCreateCourseRequest, useVoteCourseRequest } from "@/features/dashboard/hooks/useCourseRequests";
-import { adaptDifficulty } from "@/features/course/api/course.service";
-import type { CourseResponse } from "@/features/course/api/course.service";
-import type { CourseRequestResponse } from "@/features/dashboard/api/courseRequest.service";
+import { Input } from "@/shared/components/ui/input.tsx";
+import { Progress } from "@/shared/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
+import { type CourseData, type CourseFlag, sortCoursesByFlag } from "@/shared/types/course.ts";
+import { Lightbulb, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 // ── Adapters ─────────────────────────────────────────────────────────────────
 
-function adaptCourse(c: CourseResponse) {
+function adaptCourse(c: CourseResponse): CourseData {
     return {
         id: String(c.id),
         title: c.title,
@@ -39,6 +39,7 @@ function adaptCourse(c: CourseResponse) {
         lessons: c.totalLessons,
         level: adaptDifficulty(c.difficultyLevel) as 'Iniciante' | 'Intermediário' | 'Avançado',
         likes: c.totalEnrollments,
+        flag: undefined,
     };
 }
 
