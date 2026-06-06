@@ -1,16 +1,15 @@
-import { Link } from "react-router-dom";
-import { Button } from "@/shared/components/ui/button";
-import { ArrowRight, Code2, Zap, Target, GraduationCap, Github, Users, Heart } from "lucide-react";
-import heroBg from "@/assets/hero-bg.png";
-import courseWebBasics from "@/assets/course-web-basics.png";
-import courseReact from "@/assets/course-react.png";
 import courseNodejs from "@/assets/course-nodejs.png";
+import courseReact from "@/assets/course-react.png";
+import courseWebBasics from "@/assets/course-web-basics.png";
+import heroBg from "@/assets/hero-bg.png";
+import { useAuth } from "@/features/auth/context/AuthContext.tsx";
+import { InstructorApplicationModal } from "@/features/home/components/InstructorApplicationModal.tsx";
+import { Navbar } from "@/features/home/components/NavBar";
 import { CourseCard } from "@/shared/components/CourseCard";
-import {Navbar} from "@/features/home/components/NavBar";
-import {useState} from "react";
-import {InstructorApplicationModal} from "@/features/home/components/InstructorApplicationModal.tsx";
-import {useCurrentUser} from "@/features/auth/hooks/useAuth.ts";
-import {useAuth} from "@/features/auth/context/AuthContext.tsx";
+import { Button } from "@/shared/components/ui/button";
+import { ArrowRight, Code2, Github, GraduationCap, Heart, Target, Users, Zap } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 
 const Index = () => {
     const {isAuthenticated} = useAuth();
@@ -223,7 +222,7 @@ const Index = () => {
                                     </li>
                                 </ul>
                                 <a
-                                    href="https://github.com"
+                                    href="https://github.com/Code-level-community"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >

@@ -53,7 +53,7 @@ export const MOCK_COURSES: CourseResponse[] = [
         instructorId: '00000000-0000-0000-0000-000000000003',
         title: 'TypeScript Avançado',
         description: 'Aprenda os recursos avançados do TypeScript para projetos robustos.',
-        thumbnailUrl: '/assets/course-typescript.png',
+        thumbnailUrl: '/assets/course-web-basics.png',
         difficultyLevel: 'ADVANCED',
         status: 'DRAFT',
         totalDurationMinutes: 480,
